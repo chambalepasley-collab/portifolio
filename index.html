@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Web Portfólio</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div class="logo">Web <b>Portfólio</b></div><div class="sp"></div>
+  <nav class="tabs"><button id="tA">Estudantes</button><button id="tW" class="on">Trabalhos</button><button id="tG">Trabalhos em grupo</button></nav>
+  <div class="hs"><input id="q" placeholder="Pesquisar..."></div>
+</header>
+<section class="sl"><div class="sli" id="sli"></div>
+  <button class="ar l" id="sPv" aria-label="Anterior">‹</button><button class="ar r" id="sNx" aria-label="Seguinte">›</button>
+  <div class="dots" id="dots"></div></section>
+<div class="strip">
+  <div class="stats"><div><b id="stT">0</b><span>Trabalhos</span></div><div><b id="stA">0</b><span>Estudantes</span></div><div><b id="stY">0</b><span>Turmas</span></div></div>
+  <div class="cta2"><button class="btn o" id="bB">+ Banner</button><button class="btn o" id="bP">+ Novo perfil</button><button class="btn" id="bW">+ Novo trabalho</button></div>
+</div>
+<div class="mq" aria-hidden="true"></div>
+<div id="msg"></div>
+<main id="explorar">
+  <div class="bar">
+    <h2 id="gt">Trabalhos</h2>
+    <select id="fy"><option value="">Todos os anos</option></select>
+  </div>
+  <div class="grid" id="g"></div>
+</main>
+
+<dialog id="dB"><h2>Novo banner</h2>
+  <label>Foto do banner</label><input id="bf" type="file" accept="image/*">
+  <label>Título (opcional)</label><input id="bt" maxlength="100">
+  <label>Subtítulo (opcional)</label><input id="bs" maxlength="140">
+  <div class="row"><button class="btn o" data-x>Cancelar</button><button class="btn" id="sB">Guardar</button></div>
+</dialog>
+
+<dialog id="dP"><h2>Novo perfil de estudante</h2>
+  <label>Nome completo</label><input id="pn" maxlength="80">
+  <label>Ano da turma (ex.: 2026)</label><input id="py" type="number" min="2000" max="2100">
+  <label>Sobre ti</label><textarea id="pb" rows="3" maxlength="300"></textarea>
+  <label>Contacto (opcional)</label><input id="pc" maxlength="80">
+  <label>Foto (opcional)</label><input id="pf" type="file" accept="image/*">
+  <div class="row"><button class="btn o" data-x>Cancelar</button><button class="btn" id="sP">Guardar</button></div>
+</dialog>
+
+<dialog id="dW"><h2>Novo trabalho</h2>
+  <label>Título</label><input id="wt" maxlength="100">
+  <label>Autor (perfil)</label><select id="wa"></select>
+  <label>Categoria</label>
+  <select id="wc"><option>Design Gráfico</option><option>Web Design</option><option>Multimédia</option><option>Motion / Vídeo</option><option>Fotografia</option><option>Outro</option></select>
+  <label>Tipo</label><select id="wk"><option value="i">Individual</option><option value="g">Em grupo</option></select>
+  <div id="gx" hidden><label>Nome do grupo</label><input id="wg" maxlength="60"><label>Membros do grupo (podes escolher vários)</label><select id="wm" multiple size="5"></select></div>
+  <label>Descrição</label><textarea id="wd" rows="3" maxlength="500"></textarea>
+  <label>Imagem de capa (miniatura)</label><input id="wf" type="file" accept="image/*">
+  <div id="wx"><label>Ficheiro do trabalho (opcional, fica disponível para download: PDF, imagem, MP4/WebM, CSV, TXT, MD ou JSON, até 20 MB)</label><input id="wfl" type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.csv,.txt,.md,.json"></div>
+  <div class="row"><button class="btn o" data-x>Cancelar</button><button class="btn" id="sW">Guardar</button></div>
+</dialog>
+
+<dialog id="dV"><button class="x" data-x aria-label="Fechar">×</button><div id="vb"></div></dialog>
+
+<script src="js/app.js"></script>
+</body>
+</html>
