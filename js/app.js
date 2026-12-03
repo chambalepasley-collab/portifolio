@@ -93,10 +93,10 @@ function openA(a){var v=$("vb");v.textContent="";
 
 $("dV").addEventListener("click",function(e){if(e.target===this)this.close()});
 var AS=null,DL=null;
-var TIPOS={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",mp4:"video/mp4",webm:"video/webm",csv:"text/csv",txt:"text/plain",md:"text/markdown",json:"application/json",html:"text/html",htm:"text/html"};
+var TIPOS={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",mp4:"video/mp4",webm:"video/webm",csv:"text/csv",txt:"text/plain",md:"text/markdown",json:"application/json",html:"text/html",htm:"text/html",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
 async function subir(file){
   var e=(file.name.split(".").pop()||"").toLowerCase();
-  if(!TIPOS[e]){say("Formato não suportado. Usa PDF, HTML, imagem, MP4, WebM, CSV, TXT, MD ou JSON (converte Word/PowerPoint para PDF).");return null}
+  if(!TIPOS[e]){say("Formato não suportado. Usa PDF, Word (DOC/DOCX), PowerPoint (PPT/PPTX), HTML, imagem, MP4, WebM, CSV, TXT, MD ou JSON.");return null}
   if(file.size>52428800){say("O ficheiro tem mais de 50 MB (limite do Supabase gratuito). Para vídeos grandes, usa um link do YouTube/Vimeo na descrição.");return null}
   if(!AS){
     if(db){say("O envio de ficheiros não está ativo nesta página. Publica-a com a capacidade de ficheiros (assets) ativada.");return null}
@@ -116,6 +116,7 @@ function previa(w,src){
   if(/^(png|jpg|jpeg|gif|webp)$/.test(e)){n=new Image();n.alt=w.fnome||"";n.className="big"}
   else if(/^(mp4|webm)$/.test(e)){n=document.createElement("video");n.controls=true;n.className="big"}
   else if(e==="pdf"){n=document.createElement("iframe");n.style.cssText="width:100%;height:420px;border:1px solid #ccc;border-radius:8px";n.title=w.fnome||"PDF"}
+  else if(/^(docx?|pptx?)$/.test(e)){if(!/^https?:/i.test(src))return null;n=document.createElement("iframe");n.title=w.fnome||"Documento";n.className="docv";n.allowFullscreen=true;n.src="https://view.officeapps.live.com/op/embed.aspx?src="+encodeURIComponent(src);return n}
   else if(/^html?$/.test(e)){n=document.createElement("iframe");n.setAttribute("sandbox","allow-scripts allow-forms allow-popups allow-modals");n.allowFullscreen=true;n.title=w.fnome||"HTML";
     n.style.cssText="width:100%;height:480px;border:1px solid #ccc;border-radius:8px;background:#fff;max-width:100%";
     n.ready=fetch(src).then(function(r){if(!r.ok)throw new Error(r.status);return r.text()}).then(function(t){n.srcdoc=t;return URL.createObjectURL(new Blob([t],{type:"text/html;charset=utf-8"}))}).catch(function(x){n.srcdoc="<p style='font-family:sans-serif'>Não foi possível carregar este ficheiro"+(x&&x.message?" ("+x.message+")":"")+".</p>";return ""});return n}
