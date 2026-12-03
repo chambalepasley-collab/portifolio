@@ -78,12 +78,12 @@ begin
   end loop;
 end $$;
 
--- 6) ARMAZENAMENTO: pasta pública "ficheiros" (máx. 20 MB por ficheiro)
+-- 6) ARMAZENAMENTO: pasta pública "ficheiros" (máx. 50 MB por ficheiro, o máximo do plano gratuito)
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('ficheiros', 'ficheiros', true, 20971520)
+values ('ficheiros', 'ficheiros', true, 52428800)
 on conflict (id) do update
   set public = true,
-      file_size_limit = 20971520;
+      file_size_limit = 52428800;
 
 drop policy if exists "ficheiros_ler"    on storage.objects;
 drop policy if exists "ficheiros_enviar" on storage.objects;

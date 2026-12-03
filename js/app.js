@@ -42,7 +42,7 @@ function render(){
 }
 
 function apagar(c,id){
-  if(SBC&&c==="trabalhos"){var w=S.w.find(function(x){return x.id===id});if(w&&w.fid)SBC.storage.from("ficheiros").remove([w.fid])}
+  if(SBC&&c==="trabalhos"){var w=S.w.find(function(x){return x.id===id});if(w&&w.fid){if(/\/$/.test(w.fid))removerPasta(w);else SBC.storage.from("ficheiros").remove([w.fid])}}
   if(db)return db.collection(c).doc(id).delete();
   var k=c==="alunos"?"a":c==="banners"?"b":"w";S[k]=S[k].filter(function(x){return x.id!==id});render();persist();return Promise.resolve()}
 function remover(aviso,fn){
@@ -61,7 +61,10 @@ function ficheiro(w){
   if(pv){var pw=el("div","pv");pw.appendChild(pv);f.appendChild(pw)}
   var r=el("div","fi");r.appendChild(el("div","ic",e||"file"));
   var m=el("div","fm");m.appendChild(el("b","",w.fnome||"ficheiro"));if(w.fsize)m.appendChild(el("span","",mb(w.fsize)));r.appendChild(m);
-  var b=el("div","fb2"),ab=el("a","btn","Abrir");ab.href=src;ab.target="_blank";ab.rel="noopener";b.appendChild(ab);
+  var b=el("div","fb2"),ab;if(/^html?$/.test(e)&&pv){var op=el("a","btn","A carregar...");op.href="#";op.onclick=function(ev){if(op.getAttribute("href")==="#")ev.preventDefault()};
+    pv.ready.then(function(u){if(u){op.href=u;op.target="_blank";op.rel="noopener";op.textContent="Abrir"}else op.textContent="Indisponível"});
+    var fs=el("button","btn o","Ecrã inteiro");fs.onclick=function(){if(pv.requestFullscreen)pv.requestFullscreen()};b.appendChild(op);b.appendChild(fs);ab=null}
+  else{ab=el("a","btn","Abrir");ab.href=src;ab.target="_blank";ab.rel="noopener"}if(ab)b.appendChild(ab);
   if(w.fdata){var d=el("a","btn o","Descarregar");d.href=src;d.download=w.fnome||"trabalho";b.appendChild(d)}
   else if(DL){var bd=el("button","btn o","Descarregar");bd.onclick=function(){baixar(w)};b.appendChild(bd)}
   r.appendChild(b);f.appendChild(r);return f}
@@ -72,7 +75,7 @@ function openW(w){var a=aluno(w.autor)||{nome:"Autor desconhecido"},v=$("vb");v.
   var by=el("div","by");by.appendChild(avatar(a));var bt=el("div");bt.appendChild(el("b","",a.nome));bt.appendChild(el("span","",a.ano?"Turma "+a.ano:"Estudante"));by.appendChild(bt);b.appendChild(by);
   if(w.desc)b.appendChild(el("p","vd",w.desc));
   if(w.tipo==="g"){var s=el("div","sec");s.appendChild(el("small","",w.grupo||"Grupo"));var c=el("div","chips");(w.membros||[]).forEach(function(m){var x=aluno(m);if(x)c.appendChild(el("span","chip",x.nome))});s.appendChild(c);b.appendChild(s)}
-  var fl=ficheiro(w);if(fl)b.appendChild(fl);
+  if(isPasta(w))b.appendChild(caixaPasta(w));else{var fl=ficheiro(w);if(fl)b.appendChild(fl)}
   b.appendChild(remover("Remover este trabalho? Não é possível desfazer.",function(){return apagar("trabalhos",w.id)}));
   v.appendChild(b);v.scrollTop=0;$("dV").showModal()}
 function openA(a){var v=$("vb");v.textContent="";
@@ -90,18 +93,17 @@ function openA(a){var v=$("vb");v.textContent="";
 
 $("dV").addEventListener("click",function(e){if(e.target===this)this.close()});
 var AS=null,DL=null;
-var TIPOS={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",mp4:"video/mp4",webm:"video/webm",csv:"text/csv",txt:"text/plain",md:"text/markdown",json:"application/json"};
+var TIPOS={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",mp4:"video/mp4",webm:"video/webm",csv:"text/csv",txt:"text/plain",md:"text/markdown",json:"application/json",html:"text/html",htm:"text/html"};
 async function subir(file){
   var e=(file.name.split(".").pop()||"").toLowerCase();
-  if(!TIPOS[e]){say("Formato não suportado. Usa PDF, imagem, MP4, WebM, CSV, TXT, MD ou JSON (converte Word/PowerPoint para PDF).");return null}
-  if(file.size>20971520){say("O ficheiro tem mais de 20 MB.");return null}
+  if(!TIPOS[e]){say("Formato não suportado. Usa PDF, HTML, imagem, MP4, WebM, CSV, TXT, MD ou JSON (converte Word/PowerPoint para PDF).");return null}
+  if(file.size>52428800){say("O ficheiro tem mais de 50 MB (limite do Supabase gratuito). Para vídeos grandes, usa um link do YouTube/Vimeo na descrição.");return null}
   if(!AS){
     if(db){say("O envio de ficheiros não está ativo nesta página. Publica-a com a capacidade de ficheiros (assets) ativada.");return null}
-    if(file.size>15728640){say("Em modo local o limite é 15 MB.");return null}
     return new Promise(function(ok){var r=new FileReader();r.onload=function(){say("");ok({fdata:r.result,fnome:file.name,fsize:file.size})};r.onerror=function(){say("Não foi possível ler o ficheiro.");ok(null)};r.readAsDataURL(file)})}
   say("A enviar ficheiro...");
-  try{var r=await AS.upload(file,{type:TIPOS[e]});say("");return {fid:r.id,fnome:file.name,fsize:r.sizeBytes}}
-  catch(x){say(x&&x.code==="too_large"?"O ficheiro tem mais de 20 MB.":"Não foi possível enviar o ficheiro.");return null}}
+  try{var r=await AS.upload(file,{type:/^html?$/.test(e)?"text/plain":TIPOS[e]});say("");return {fid:r.id,fnome:file.name,fsize:r.sizeBytes}}
+  catch(x){say(x&&x.code==="too_large"?"O ficheiro tem mais de 50 MB.":"Não foi possível enviar o ficheiro."+why(x));return null}}
 function blobUrl(w){
   try{var m=/^data:([^;,]*)(;base64)?,(.*)$/s.exec(w.fdata);if(!m)return "";
     var bin=m[2]?atob(m[3]):decodeURIComponent(m[3]),a=new Uint8Array(bin.length);
@@ -114,6 +116,9 @@ function previa(w,src){
   if(/^(png|jpg|jpeg|gif|webp)$/.test(e)){n=new Image();n.alt=w.fnome||"";n.className="big"}
   else if(/^(mp4|webm)$/.test(e)){n=document.createElement("video");n.controls=true;n.className="big"}
   else if(e==="pdf"){n=document.createElement("iframe");n.style.cssText="width:100%;height:420px;border:1px solid #ccc;border-radius:8px";n.title=w.fnome||"PDF"}
+  else if(/^html?$/.test(e)){n=document.createElement("iframe");n.setAttribute("sandbox","allow-scripts allow-forms allow-popups allow-modals");n.allowFullscreen=true;n.title=w.fnome||"HTML";
+    n.style.cssText="width:100%;height:480px;border:1px solid #ccc;border-radius:8px;background:#fff;max-width:100%";
+    n.ready=fetch(src).then(function(r){if(!r.ok)throw new Error(r.status);return r.text()}).then(function(t){n.srcdoc=t;return URL.createObjectURL(new Blob([t],{type:"text/html;charset=utf-8"}))}).catch(function(x){n.srcdoc="<p style='font-family:sans-serif'>Não foi possível carregar este ficheiro"+(x&&x.message?" ("+x.message+")":"")+".</p>";return ""});return n}
   if(n){n.src=src;n.style.maxWidth="100%";return n}return null}
 function mb(n){return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
 async function baixar(w){
@@ -122,6 +127,159 @@ async function baixar(w){
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open("webportfolio",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}})}
 function persist(){if(db)return;idb().then(function(d){var t=d.transaction("kv","readwrite");t.objectStore("kv").put({a:S.a,w:S.w,b:S.b},"state");t.onerror=function(){say("Não foi possível guardar neste navegador (sem espaço?).")}}).catch(function(){say("Não foi possível guardar neste navegador.")})}
 function restore(){return idb().then(function(d){return new Promise(function(ok){var q=d.transaction("kv").objectStore("kv").get("state");q.onsuccess=function(){var s=q.result;if(s){S.a=s.a||[];S.w=s.w||[];S.b=s.b||[]}ok()};q.onerror=function(){ok()}})}).catch(function(){}).then(function(){render()})}
+
+/* ===== PASTAS DE TRABALHO (HTML, CSS, JS, imagens e outros ficheiros) =====
+   Supabase: cada ficheiro vai para "ficheiros/<id>/<n>.<ext>" e um manifest.json guarda os caminhos originais.
+   O trabalho fica com fid="<id>/" (a barra no fim indica "pasta") e fnome=página inicial.
+   Modo local: os ficheiros ficam no navegador (w.fpasta). */
+var MIME2={css:"text/css",js:"text/javascript",mjs:"text/javascript",svg:"image/svg+xml",ico:"image/x-icon",woff:"font/woff",woff2:"font/woff2",ttf:"font/ttf",otf:"font/otf",xml:"application/xml",webmanifest:"application/manifest+json",mp3:"audio/mpeg",wav:"audio/wav",ogg:"audio/ogg",avif:"image/avif",bmp:"image/bmp",zip:"application/zip",pdf:"application/pdf",mp4:"video/mp4",webm:"video/webm",txt:"text/plain",md:"text/markdown",json:"application/json",csv:"text/csv",html:"text/html",htm:"text/html",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp"};
+var BLOQ=/^(exe|msi|bat|cmd|scr|com|dll|apk|app|dmg|sh|ps1|vbs)$/;
+function ext(p){var m=/\.([A-Za-z0-9]+)$/.exec(p);return m?m[1].toLowerCase():""}
+function mimeDe(p){return MIME2[ext(p)]||"application/octet-stream"}
+function isPasta(w){return !!w.fpasta||/\/$/.test(w.fid||"")}
+function slug(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()}
+function tiraRaiz(a){var r={};a.forEach(function(x){r[x.path.split("/")[0]]=1});
+  if(Object.keys(r).length===1&&a.every(function(x){return x.path.indexOf("/")>-1}))a.forEach(function(x){x.path=x.path.slice(x.path.indexOf("/")+1)});return a}
+function filtrar(a){return a.filter(function(x){var p=x.path;return p&&!/(^|\/)(\.git|node_modules|__MACOSX)\//.test(p)&&!/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(p)&&!BLOQ.test(ext(p))})}
+function lerPasta(files){
+  var a=Array.from(files).map(function(f){return{path:(f.webkitRelativePath||f.name).replace(/\\/g,"/").replace(/^\/+/,""),file:f}});
+  a=filtrar(tiraRaiz(a));var er=validar(a);if(er){say(er);return null}return a}
+async function lerZip(file){
+  if(!window.JSZip){say("Não foi possível abrir o zip (a biblioteca não carregou). Tenta enviar a pasta em vez do zip.");return null}
+  say("A ler o zip...");
+  try{var z=await JSZip.loadAsync(file),a=[],n=Object.keys(z.files).filter(function(k){return !z.files[k].dir});
+    for(var i=0;i<n.length;i++){a.push({path:n[i].replace(/\\/g,"/").replace(/^\/+/,""),file:await z.files[n[i]].async("blob")})}
+    a=filtrar(tiraRaiz(a));var er=validar(a);say(er);return er?null:a}
+  catch(e){say("Não foi possível ler o zip."+why(e));return null}}
+function validar(a){
+  if(!a.length)return "A pasta está vazia (ou só tinha ficheiros ignorados).";
+  if(a.length>1000)return "A pasta tem mais de 1000 ficheiros.";
+  var t=0;for(var i=0;i<a.length;i++){if(a[i].file.size>52428800)return "O ficheiro «"+a[i].path+"» tem mais de 50 MB (limite do Supabase gratuito).";t+=a[i].file.size}
+  if(t>314572800)return "A pasta tem mais de 300 MB ("+mb(t)+").";return ""}
+function achaEntrada(paths){
+  var h=paths.filter(function(p){return /\.html?$/i.test(p)});if(!h.length)return "";
+  var dp=function(p){return p.split("/").length};
+  var ix=h.filter(function(p){return /(^|\/)index\.html?$/i.test(p)}).sort(function(a,b){return dp(a)-dp(b)||(a<b?-1:1)});
+  if(ix.length)return ix[0];return h.sort(function(a,b){return dp(a)-dp(b)||(a<b?-1:1)})[0]}
+async function enviarPasta(a,id){
+  var paths=a.map(function(x){return x.path}),entry=achaEntrada(paths),total=a.reduce(function(t,x){return t+x.file.size},0);
+  if(!SBC){
+    if(db){say("O envio de pastas precisa do Supabase ligado.");return null}
+    var files={};a.forEach(function(x){var t=mimeDe(x.path);files[x.path]={t:t,b:new Blob([x.file],{type:t})}});
+    say("");return{fpasta:{entry:entry,files:files,total:total},fnome:entry,fsize:total,fid:""}}
+  var m={entry:entry,files:{}},keys=[],i=0,feitos=0,falha=null;
+  a.forEach(function(x,n){var e=ext(x.path);m.files[x.path]={k:n+(e&&e.length<=8?"."+e:""),t:mimeDe(x.path),s:x.file.size}});
+  async function worker(){while(!falha){var n=i++;if(n>=a.length)return;var x=a[n],f=m.files[x.path];
+    try{await AS.putAt(id+"/"+f.k,x.file,/^html?$/.test(ext(x.path))?"text/plain":f.t);keys.push(id+"/"+f.k);feitos++;say("A enviar pasta... "+feitos+"/"+a.length)}catch(e){falha=e}}}
+  say("A enviar pasta... 0/"+a.length);
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  if(!falha){try{await AS.putAt(id+"/manifest.json",new Blob([JSON.stringify(m)],{type:"application/json"}),"application/json");keys.push(id+"/manifest.json")}catch(e){falha=e}}
+  if(falha){try{await SBC.storage.from("ficheiros").remove(keys)}catch(x){}say("Não foi possível enviar a pasta."+why(falha));return null}
+  say("");return{fid:id+"/",fnome:entry,fsize:total}}
+function pub(k){return SBC.storage.from("ficheiros").getPublicUrl(k).data.publicUrl}
+var CTX={};
+async function ctxDe(w){
+  if(CTX[w.id])return CTX[w.id];var c,memo={};
+  if(w.fpasta){var fs=w.fpasta.files;c={entry:w.fpasta.entry,paths:Object.keys(fs).sort(),size:w.fpasta.total,get:async function(p){return fs[p]?fs[p].b:null}}}
+  else{var base=w.fid,r=await fetch(pub(base+"manifest.json"));if(!r.ok)throw new Error("manifest "+r.status);var m=await r.json(),sz=0,ks=[base+"manifest.json"];
+    Object.keys(m.files).forEach(function(p){sz+=m.files[p].s||0;ks.push(base+m.files[p].k)});
+    c={entry:m.entry,paths:Object.keys(m.files).sort(),size:sz,keys:ks,get:function(p){var f=m.files[p];if(!f)return Promise.resolve(null);
+      if(!memo[p])memo[p]=fetch(pub(base+f.k)).then(function(x){if(!x.ok)throw new Error(x.status);return x.blob()}).then(function(b){return new Blob([b],{type:f.t})});return memo[p]}}}
+  CTX[w.id]=c;return c}
+async function removerPasta(w){try{var c=await ctxDe(w);if(c.keys)await SBC.storage.from("ficheiros").remove(c.keys)}catch(e){}delete CTX[w.id]}
+function resolve(base,rel){
+  rel=String(rel||"").trim();if(!rel||/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(rel))return null;
+  try{var u=new URL(rel,"http://h/"+base.split("/").map(encodeURIComponent).join("/"));return{p:decodeURIComponent(u.pathname.slice(1)),h:u.hash}}catch(e){return null}}
+function achar(c,p){if(c.paths.indexOf(p)>-1)return p;var q=p.replace(/\/$/,"");q=(q?q+"/":"")+"index.html";return c.paths.indexOf(q)>-1?q:null}
+var NAVJS='document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[data-go],a[data-open]");if(!a)return;e.preventDefault();parent.postMessage({wp:1,go:a.getAttribute("data-go"),open:a.getAttribute("data-open")},"*")},true);';
+var VIEW={w:null,c:null,hist:[],urls:[]};
+async function montar(c,path,sink){
+  var blob=await c.get(path);if(!blob)throw new Error("ficheiro não encontrado: "+path);
+  var cache={},busy={};
+  async function css(t,base){
+    var re=/url\(\s*(['"]?)([^'")]+)\1\s*\)|@import\s+(['"])([^'"]+)\3/g,ms=[],m;while((m=re.exec(t)))ms.push(m);
+    var rp=await Promise.all(ms.map(async function(m){var r=resolve(base,m[2]||m[4]);if(!r||c.paths.indexOf(r.p)<0||busy[r.p])return null;var u=await bUrl(r.p);return u?u+(r.h||""):null}));
+    var out="",pos=0;ms.forEach(function(m,i){out+=t.slice(pos,m.index);var u=rp[i];out+=u?(m[2]?'url("'+u+'")':'@import "'+u+'"'):m[0];pos=m.index+m[0].length});return out+t.slice(pos)}
+  async function bUrl(p){
+    if(cache[p])return cache[p];var b=await c.get(p);if(!b)return null;
+    if(ext(p)==="css"){busy[p]=1;var t=await css(await b.text(),p);busy[p]=0;b=new Blob([t],{type:"text/css"})}
+    var u=URL.createObjectURL(b);cache[p]=u;(sink||VIEW.urls).push(u);return u}
+  var doc=new DOMParser().parseFromString(await blob.text(),"text/html"),jobs=[];
+  async function attr(e,n){var v=e.getAttribute(n);if(!v)return;var r=resolve(path,v);if(!r||c.paths.indexOf(r.p)<0)return;var u=await bUrl(r.p);if(u)e.setAttribute(n,u+(r.h||""))}
+  doc.querySelectorAll("base").forEach(function(e){e.remove()});
+  doc.querySelectorAll("link[href]").forEach(function(e){jobs.push(attr(e,"href"))});
+  doc.querySelectorAll("script[src]").forEach(function(e){jobs.push(attr(e,"src"))});
+  doc.querySelectorAll("img[src],source[src],video[src],audio[src],track[src],embed[src],input[src],iframe[src]").forEach(function(e){jobs.push(attr(e,"src"))});
+  doc.querySelectorAll("video[poster]").forEach(function(e){jobs.push(attr(e,"poster"))});
+  doc.querySelectorAll("object[data]").forEach(function(e){jobs.push(attr(e,"data"))});
+  doc.querySelectorAll("[srcset]").forEach(function(e){jobs.push((async function(){
+    var o=await Promise.all(e.getAttribute("srcset").split(",").map(async function(x){var q=x.trim().split(/\s+/),r=resolve(path,q[0]);if(r&&c.paths.indexOf(r.p)>-1){var u=await bUrl(r.p);if(u)q[0]=u}return q.join(" ")}));
+    e.setAttribute("srcset",o.join(", "))})())});
+  doc.querySelectorAll("style").forEach(function(e){jobs.push((async function(){e.textContent=await css(e.textContent,path)})())});
+  doc.querySelectorAll("[style]").forEach(function(e){jobs.push((async function(){e.setAttribute("style",await css(e.getAttribute("style"),path))})())});
+  await Promise.all(jobs);
+  doc.querySelectorAll("a[href]").forEach(function(a){
+    var h=a.getAttribute("href"),r=resolve(path,h),q=r&&achar(c,r.p);
+    if(q){a.setAttribute(/^html?$/.test(ext(q))?"data-go":"data-open",q);a.setAttribute("href","#")}
+    else if(/^https?:/i.test(h))a.setAttribute("target","_blank")});
+  var sc=doc.createElement("script");sc.textContent=NAVJS;doc.head.insertBefore(sc,doc.head.firstChild);
+  return "<!doctype html>\n"+doc.documentElement.outerHTML}
+function limpaView(){VIEW.urls.forEach(function(u){URL.revokeObjectURL(u)});VIEW.urls=[]}
+function erroFrame(t){return "<p style='font-family:sans-serif;padding:24px;color:#444'>"+t+"</p>"}
+async function irPara(path,empurra){
+  $("sTt").textContent="A carregar...";limpaView();
+  try{var h=await montar(VIEW.c,path);if(empurra)VIEW.hist.push(path);$("sFr").srcdoc=h;$("sTt").textContent=VIEW.w.titulo+" · "+path;$("sBk").disabled=VIEW.hist.length<2}
+  catch(e){$("sFr").srcdoc=erroFrame("Não foi possível abrir esta página."+why(e));$("sTt").textContent=VIEW.w.titulo}}
+async function abrirSite(w,path){
+  VIEW.w=w;VIEW.hist=[];$("sBk").disabled=true;$("sFr").srcdoc="";$("sTt").textContent="A carregar...";if(!$("dS").open)$("dS").showModal();
+  try{VIEW.c=await ctxDe(w)}catch(e){$("sFr").srcdoc=erroFrame("Não foi possível ler a pasta."+why(e));return}
+  await irPara(path||VIEW.c.entry,true)}
+async function abrirNaAba(c,p){
+  var w2=window.open("","_blank");
+  try{var b=await c.get(p),u=URL.createObjectURL(new Blob([b],{type:mimeDe(p)}));if(w2)w2.location.href=u;else say("O navegador bloqueou o novo separador. Permite pop-ups para este site.")}
+  catch(e){if(w2)w2.close();say("Não foi possível abrir o ficheiro."+why(e))}}
+function guardaBlob(b,nome){var u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}
+async function zipDe(w,btn){
+  if(!window.JSZip){say("Não foi possível criar o zip (a biblioteca não carregou).");return}
+  var t=btn.textContent;btn.disabled=true;btn.textContent="A preparar...";
+  try{var c=await ctxDe(w),z=new JSZip();for(var i=0;i<c.paths.length;i++)z.file(c.paths[i],await c.get(c.paths[i]));
+    guardaBlob(await z.generateAsync({type:"blob"}),(slug(w.titulo)||"trabalho")+".zip")}
+  catch(e){say("Não foi possível criar o zip."+why(e))}
+  btn.disabled=false;btn.textContent=t}
+var INL=[];
+function limpaInl(){INL.forEach(function(x){x.urls.forEach(function(u){URL.revokeObjectURL(u)})});INL=[]}
+function caixaPasta(w){
+  limpaInl();
+  var f=el("div","fl"),pw=el("div","pv"),r=el("div","fi");f.appendChild(pw);r.appendChild(el("div","ic","pasta"));
+  var m=el("div","fm"),sub=el("span","","A carregar...");m.appendChild(el("b","","Pasta do trabalho"));m.appendChild(sub);r.appendChild(m);
+  var bt=el("div","fb2");r.appendChild(bt);f.appendChild(r);
+  ctxDe(w).then(function(c){
+    sub.textContent=c.paths.length+" ficheiro"+(c.paths.length===1?"":"s")+" · "+mb(c.size||w.fsize||0)+(c.entry?" · página inicial: "+c.entry:" · sem ficheiro HTML");
+    if(c.entry){var o=el("button","btn","Abrir site");o.onclick=function(){abrirSite(w,c.entry)};bt.appendChild(o);
+      var fr=document.createElement("iframe"),urls=[];fr.title=w.titulo;fr.setAttribute("sandbox","allow-scripts allow-same-origin allow-forms allow-popups allow-modals");fr.allowFullscreen=true;
+      fr.style.cssText="display:block;width:100%;height:480px;border:1px solid var(--bd);border-radius:12px;background:#fff";pw.appendChild(fr);
+      INL.push({fr:fr,w:w,c:c,urls:urls});
+      montar(c,c.entry,urls).then(function(h){fr.srcdoc=h}).catch(function(e){fr.srcdoc=erroFrame("Não foi possível mostrar a página."+why(e))});
+      var fb=el("button","btn o","Ecrã inteiro");fb.onclick=function(){if(fr.requestFullscreen)fr.requestFullscreen()};bt.appendChild(fb)}
+    if(window.JSZip){var z=el("button","btn o","Descarregar .zip");z.onclick=function(){zipDe(w,z)};bt.appendChild(z)}
+    var ls=el("div","fls");
+    c.paths.slice(0,300).forEach(function(p){var row=el("div");row.appendChild(el("span","",p));var o2=el("button","btn o sm","Abrir");
+      o2.onclick=function(){if(/^html?$/.test(ext(p)))abrirSite(w,p);else abrirNaAba(c,p)};row.appendChild(o2);ls.appendChild(row)});
+    var d=el("details","fdet");d.open=c.paths.length<=12;d.appendChild(el("summary","","Ficheiros da pasta ("+c.paths.length+")"));d.appendChild(ls);f.appendChild(d)
+  }).catch(function(e){sub.textContent="Não foi possível ler a pasta."+why(e)});
+  return f}
+window.addEventListener("message",function(e){var d=e.data;if(!d||!d.wp)return;
+  if(e.source===$("sFr").contentWindow){if(d.go)irPara(d.go,true);else if(d.open)abrirNaAba(VIEW.c,d.open);return}
+  for(var i=0;i<INL.length;i++)if(INL[i].fr.contentWindow===e.source){if(d.go)abrirSite(INL[i].w,d.go);else if(d.open)abrirNaAba(INL[i].c,d.open);return}});
+$("dV").addEventListener("close",limpaInl);
+$("sBk").onclick=function(){if(VIEW.hist.length>1){VIEW.hist.pop();irPara(VIEW.hist[VIEW.hist.length-1],false)}};
+$("sFs").onclick=function(){var f=$("sFr");if(f.requestFullscreen)f.requestFullscreen()};
+$("sX").onclick=function(){$("dS").close()};
+$("dS").addEventListener("close",function(){$("sFr").srcdoc="";limpaView()});
+function infoPasta(){var f=$("wd2").files;if(f&&f.length){$("wfl").value="";var t=0;Array.from(f).forEach(function(x){t+=x.size});$("wdi").textContent="Pasta escolhida: "+f.length+" ficheiros ("+mb(t)+")"}else $("wdi").textContent=""}
+$("wd2").onchange=infoPasta;
+$("wfl").addEventListener("change",function(){if($("wfl").files.length){$("wd2").value="";$("wdi").textContent=/\.zip$/i.test($("wfl").files[0].name)?"Zip escolhido: o conteúdo vai ser aberto como pasta.":""}});
+
 var SBC=null,LOADERS=[];
 function furl(w){return SBC?SBC.storage.from("ficheiros").getPublicUrl(w.fid).data.publicUrl:"/_blob/"+w.fid}
 function chk(r){if(r&&r.error)throw r.error;return r}
@@ -132,7 +290,7 @@ function sbStart(){
   if(!window.supabase){say("Não foi possível carregar o Supabase (verifica a ligação à internet). A mostrar só os dados deste navegador.");return false}
   var url=String(c.supabaseUrl).trim();try{url=new URL(url).origin}catch(e){}
   var cl=window.supabase.createClient(url,String(c.supabaseKey).trim());SBC=cl;
-  function paraLinha(col,id,d){var r=Object.assign({},d);delete r.fdata;r.id=id;
+  function paraLinha(col,id,d){var r=Object.assign({},d);delete r.fdata;delete r.fpasta;r.id=id;
     if(col==="trabalhos"){r.descricao=r.desc||"";delete r.desc}return r}
   function dePLinha(col,row){var x=Object.assign({},row);
     if(col==="trabalhos"){x.desc=x.descricao||"";delete x.descricao}return x}
@@ -146,7 +304,8 @@ function sbStart(){
         ok({docs:r.data.map(function(row){var x=dePLinha(col,row);return{id:row.id,data:function(){return x}}})})})}
       LOADERS.push(load);load();
       cl.channel("rt-"+col).on("postgres_changes",{event:"*",schema:"public",table:col},load).subscribe()}}}};
-  AS={upload:async function(file,o){
+  AS={putAt:async function(key,blob,type){var r=await cl.storage.from("ficheiros").upload(key,blob,{contentType:type,upsert:true});if(r.error)throw r.error;return r.data},
+    upload:async function(file,o){
     var e=(file.name.split(".").pop()||"bin").toLowerCase(),path=uid()+"."+e;
     var r=await cl.storage.from("ficheiros").upload(path,file,{contentType:o.type,upsert:false});
     if(r.error){if(/size|large|exceed/i.test(r.error.message||"")){var x=new Error("too_large");x.code="too_large";throw x}throw r.error}
@@ -168,9 +327,12 @@ $("sP").onclick=async function(){
     $("dP").close();["pn","py","pb","pc","pf"].forEach(function(k){$(k).value=""})}catch(e){say("Não foi possível guardar o perfil."+why(e))}};
 $("sW").onclick=async function(){
   var t=$("wt").value.trim();if(!t||!$("wa").value){say("Indica o título e o autor (cria primeiro o teu perfil).");return}
-  var f=await shrink($("wf").files[0],800),id=uid(),ex={},fl=$("wfl").files[0];if(fl){ex=await subir(fl);if(!ex)return}
-  try{await save("trabalhos",id,{titulo:t,autor:$("wa").value,cat:$("wc").value,tipo:$("wk").value,grupo:$("wg").value.trim(),membros:Array.from($("wm").selectedOptions).map(function(o){return o.value}),desc:$("wd").value.trim(),img:f,fid:ex.fid||"",fdata:ex.fdata||"",fnome:ex.fnome||"",fsize:ex.fsize||0,ts:Date.now()});
-    $("dW").close();say("");["wt","wd","wf","wfl","wg"].forEach(function(k){$(k).value=""});$("wk").value="i";$("gx").hidden=true}catch(e){say("Não foi possível guardar o trabalho."+why(e))}};
+  var f=await shrink($("wf").files[0],800),id=uid(),ex={},fl=$("wfl").files[0],pf=$("wd2").files;
+  if(pf&&pf.length){var ar=await lerPasta(pf);if(!ar)return;ex=await enviarPasta(ar,id);if(!ex)return}
+  else if(fl&&/\.zip$/i.test(fl.name)){var az=await lerZip(fl);if(!az)return;ex=await enviarPasta(az,id);if(!ex)return}
+  else if(fl){ex=await subir(fl);if(!ex)return}
+  try{await save("trabalhos",id,{titulo:t,autor:$("wa").value,cat:$("wc").value,tipo:$("wk").value,grupo:$("wg").value.trim(),membros:Array.from($("wm").selectedOptions).map(function(o){return o.value}),desc:$("wd").value.trim(),img:f,fid:ex.fid||"",fdata:ex.fdata||"",fpasta:ex.fpasta||null,fnome:ex.fnome||"",fsize:ex.fsize||0,ts:Date.now()});
+    $("dW").close();say("");["wt","wd","wf","wfl","wd2","wg"].forEach(function(k){$(k).value=""});$("wdi").textContent="";$("wk").value="i";$("gx").hidden=true}catch(e){say("Não foi possível guardar o trabalho."+why(e))}};
 $("sB").onclick=async function(){
   if(!$("bf").files[0]){say("Escolhe uma foto para o banner.");return}
   var f=await shrink($("bf").files[0],1400),id=uid();
