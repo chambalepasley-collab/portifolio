@@ -2,6 +2,7 @@
 var $=function(i){return document.getElementById(i)};
 var S={a:[],w:[],b:[],tab:"w"},db=null,local=false;
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function why(e){var m=e&&(e.message||e.details||e.hint);return m?" ("+m+")":""}
 function say(t){$("msg").textContent=t}
 
 function shrink(file,max){return new Promise(function(ok){
@@ -127,8 +128,10 @@ function chk(r){if(r&&r.error)throw r.error;return r}
 function recarregar(){LOADERS.forEach(function(f){f()})}
 function sbStart(){
   var c=window.PORTFOLIO_CONFIG;
-  if(!c||!c.supabaseUrl||!c.supabaseKey||/COLA/i.test(c.supabaseUrl+c.supabaseKey)||!window.supabase)return false;
-  var cl=window.supabase.createClient(c.supabaseUrl,c.supabaseKey);SBC=cl;
+  if(!c||!c.supabaseUrl||!c.supabaseKey||/COLA/i.test(c.supabaseUrl+c.supabaseKey))return false;
+  if(!window.supabase){say("Não foi possível carregar o Supabase (verifica a ligação à internet). A mostrar só os dados deste navegador.");return false}
+  var url=String(c.supabaseUrl).trim();try{url=new URL(url).origin}catch(e){}
+  var cl=window.supabase.createClient(url,String(c.supabaseKey).trim());SBC=cl;
   function paraLinha(col,id,d){var r=Object.assign({},d);delete r.fdata;r.id=id;
     if(col==="trabalhos"){r.descricao=r.desc||"";delete r.desc}return r}
   function dePLinha(col,row){var x=Object.assign({},row);
@@ -162,18 +165,18 @@ $("sP").onclick=async function(){
   var n=$("pn").value.trim();if(!n){$("pn").focus();return}
   var f=await shrink($("pf").files[0],360),id=uid();
   try{await save("alunos",id,{nome:n,ano:Number($("py").value)||0,bio:$("pb").value.trim(),contacto:$("pc").value.trim(),foto:f,ts:Date.now()});
-    $("dP").close();["pn","py","pb","pc","pf"].forEach(function(k){$(k).value=""})}catch(e){say("Não foi possível guardar o perfil.")}};
+    $("dP").close();["pn","py","pb","pc","pf"].forEach(function(k){$(k).value=""})}catch(e){say("Não foi possível guardar o perfil."+why(e))}};
 $("sW").onclick=async function(){
   var t=$("wt").value.trim();if(!t||!$("wa").value){say("Indica o título e o autor (cria primeiro o teu perfil).");return}
   var f=await shrink($("wf").files[0],800),id=uid(),ex={},fl=$("wfl").files[0];if(fl){ex=await subir(fl);if(!ex)return}
   try{await save("trabalhos",id,{titulo:t,autor:$("wa").value,cat:$("wc").value,tipo:$("wk").value,grupo:$("wg").value.trim(),membros:Array.from($("wm").selectedOptions).map(function(o){return o.value}),desc:$("wd").value.trim(),img:f,fid:ex.fid||"",fdata:ex.fdata||"",fnome:ex.fnome||"",fsize:ex.fsize||0,ts:Date.now()});
-    $("dW").close();say("");["wt","wd","wf","wfl","wg"].forEach(function(k){$(k).value=""});$("wk").value="i";$("gx").hidden=true}catch(e){say("Não foi possível guardar o trabalho.")}};
+    $("dW").close();say("");["wt","wd","wf","wfl","wg"].forEach(function(k){$(k).value=""});$("wk").value="i";$("gx").hidden=true}catch(e){say("Não foi possível guardar o trabalho."+why(e))}};
 $("sB").onclick=async function(){
   if(!$("bf").files[0]){say("Escolhe uma foto para o banner.");return}
   var f=await shrink($("bf").files[0],1400),id=uid();
   if(!f){say("Não foi possível ler a imagem.");return}
   try{await save("banners",id,{img:f,titulo:$("bt").value.trim(),sub:$("bs").value.trim(),ts:Date.now()});
-    $("dB").close();say("");["bf","bt","bs"].forEach(function(k){$(k).value=""})}catch(e){say("Não foi possível guardar o banner (a imagem pode ser demasiado grande).")}};
+    $("dB").close();say("");["bf","bt","bs"].forEach(function(k){$(k).value=""})}catch(e){say("Não foi possível guardar o banner."+why(e))}};
 
 $("bB").onclick=function(){$("dB").showModal()};
 $("bP").onclick=function(){$("dP").showModal()};
@@ -206,8 +209,8 @@ $("q").oninput=render;$("fy").onchange=render;
 
 function snap(c,k){return db.collection(c).onSnapshot(function(s){S[k]=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});render()},function(){say("Erro ao carregar dados.")})}
 render();
-var done=false,t=setTimeout(function(){if(!done){local=true;say("Modo local: os dados ficam guardados só neste navegador.");restore()}},10000);
+var done=false,t=setTimeout(function(){if(!done){local=true;say("Modo local: os dados ficam só neste navegador e NÃO são partilhados. Preenche o config.js com as chaves do Supabase.");restore()}},10000);
 if(sbStart()){}else if(window.claude&&claude.use){claude.use("assets").then(function(a){AS=a}).catch(function(){});claude.use("downloads").then(function(d){DL=d}).catch(function(){});claude.use("db").then(function(d){done=true;clearTimeout(t);
-  if(!d){say("Modo local: os dados ficam guardados só neste navegador.");restore();return}
-  db=d;say("");snap("alunos","a");snap("trabalhos","w");snap("banners","b")}).catch(function(){done=true;clearTimeout(t);restore()})}else{done=true;clearTimeout(t);restore()}
+  if(!d){say("Modo local: os dados ficam só neste navegador e NÃO são partilhados. Preenche o config.js com as chaves do Supabase.");restore();return}
+  db=d;say("");snap("alunos","a");snap("trabalhos","w");snap("banners","b")}).catch(function(){done=true;clearTimeout(t);say("Modo local: os dados ficam só neste navegador e NÃO são partilhados. Preenche o config.js com as chaves do Supabase.");restore()})}else{done=true;clearTimeout(t);say("Modo local: os dados ficam só neste navegador e NÃO são partilhados. Preenche o config.js com as chaves do Supabase.");restore()}
 })();
